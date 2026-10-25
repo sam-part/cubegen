@@ -1,6 +1,9 @@
 use crate::Penalty;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+/// Extra inspection time after the limit that results in a +2 instead of a DNF.
+const INSPECTION_GRACE: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputMode {
@@ -20,6 +23,25 @@ pub struct TimerConfig {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum State {
+    Idle,
+    Inspecting {
+        start: Instant,
+    },
+    Holding {
+        start: Instant,
+        inspection: Option<Instant>,
+    },
+    Running {
+        start: Instant,
+        penalty: Option<Penalty>,
+    },
+    Stopped {
+        at: Instant,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimerEvent {
     InspectionStarted,
     Started,
@@ -31,10 +53,118 @@ pub enum TimerEvent {
 
 pub struct Timer {
     config: TimerConfig,
+    state: State,
 }
 
 impl Timer {
     pub fn new(config: TimerConfig) -> Self {
-        Self { config }
+        Self {
+            config,
+            state: State::Idle,
+        }
+    }
+
+    pub fn press(&mut self, at: Instant) -> Option<TimerEvent> {
+        let c = &self.config;
+
+        match self.state {
+            // In hold mode, release decides whether this starts inspection or the solve
+            State::Idle => match (c.input, c.inspection) {
+                (InputMode::Hold { .. }, _) => self.hold(at, None),
+                (InputMode::Tap, Some(_)) => self.inspect(at),
+                (InputMode::Tap, None) => self.start_solve(at, None),
+            },
+            State::Inspecting { start } => match c.input {
+                InputMode::Hold { .. } => self.hold(at, Some(start)),
+                InputMode::Tap => self.start_solve(at, Some(start)),
+            },
+            State::Running { start, penalty } => self.finish(at, at - start, penalty),
+            State::Holding { .. } | State::Stopped { .. } => None,
+        }
+    }
+
+    pub fn release(&mut self, at: Instant) -> Option<TimerEvent> {
+        let State::Holding { start, inspection } = self.state else {
+            return None;
+        };
+
+        // With inspection enabled, a hold that didn't come from inspection is a hold to start it
+        let for_inspection = inspection.is_none() && self.config.inspection.is_some();
+        let threshold = match self.config.input {
+            InputMode::Hold {
+                inspection: hold, ..
+            } if for_inspection => hold,
+            InputMode::Hold { solve: hold, .. } => hold,
+            InputMode::Tap => Duration::ZERO,
+        };
+
+        // Released too early: go back to where the hold started with its original inspection start
+        if at - start < threshold {
+            self.state = inspection.map_or(State::Idle, |start| State::Inspecting { start });
+            return None;
+        }
+
+        if for_inspection {
+            self.inspect(at)
+        } else {
+            self.start_solve(at, inspection)
+        }
+    }
+
+    pub fn tick(&mut self, at: Instant) -> Option<TimerEvent> {
+        unimplemented!();
+    }
+
+    #[must_use]
+    pub fn is_running(&self) -> bool {
+        matches!(self.state, State::Running { .. })
+    }
+
+    fn hold(&mut self, at: Instant, inspection: Option<Instant>) -> Option<TimerEvent> {
+        self.state = State::Holding {
+            start: at,
+            inspection,
+        };
+        None
+    }
+
+    fn inspect(&mut self, at: Instant) -> Option<TimerEvent> {
+        self.state = State::Inspecting { start: at };
+        Some(TimerEvent::InspectionStarted)
+    }
+
+    fn start_solve(&mut self, at: Instant, inspection: Option<Instant>) -> Option<TimerEvent> {
+        let penalty = inspection.and_then(|start| self.inspection_penalty(start, at));
+
+        if penalty == Some(Penalty::Dnf) {
+            return self.finish(at, Duration::ZERO, penalty);
+        }
+
+        self.state = State::Running { start: at, penalty };
+        Some(TimerEvent::Started)
+    }
+
+    fn finish(
+        &mut self,
+        at: Instant,
+        time: Duration,
+        penalty: Option<Penalty>,
+    ) -> Option<TimerEvent> {
+        self.state = State::Stopped { at };
+        Some(TimerEvent::Finished { time, penalty })
+    }
+
+    /// Returns the penalty for an inspection that started at `start` and ended at `at`.
+    fn inspection_penalty(&self, start: Instant, at: Instant) -> Option<Penalty> {
+        let limit = self.config.inspection?;
+        let elapsed = at - start;
+
+        if elapsed <= limit {
+            None
+        } else if elapsed <= limit + INSPECTION_GRACE {
+            Some(Penalty::Plus2)
+        } else {
+            Some(Penalty::Dnf)
+        }
     }
 }
