@@ -1,0 +1,16 @@
+[package]
+name = "cubegen"
+description = "A terminal speedcubing timer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+color-eyre = "0.6.5"
+cubegen-core.workspace = true
+directories = "6.0.0"
+ratatui = "0.30.2"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.1.8"
+tui-big-text = "0.8.10"
