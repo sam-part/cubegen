@@ -1,0 +1,11 @@
+[package]
+name = "cubegen-core"
+description = "Puzzle model, scrambles, timer, and statistics for cubegen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+rand = "0.10.3"
+serde = { version = "1.0.229", features = ["derive"] }
