@@ -7,7 +7,6 @@ mod app;
 fn main() -> Result<()> {
     color_eyre::install()?;
 
-    let _app = App::new();
-
-    Ok(())
+    let mut app = App::new();
+    ratatui::run(|terminal| app.run(terminal))
 }

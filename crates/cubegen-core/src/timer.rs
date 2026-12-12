@@ -112,7 +112,14 @@ impl Timer {
     }
 
     pub fn tick(&mut self, at: Instant) -> Option<TimerEvent> {
-        unimplemented!();
+        match self.state {
+            State::Stopped { at: stopped } if at >= stopped + self.config.cooldown => {
+                self.state = State::Idle;
+                None
+            }
+            // TODO: inspecting/holding past the limit should go into a failed state here
+            _ => None,
+        }
     }
 
     #[must_use]
