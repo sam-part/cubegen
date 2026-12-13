@@ -4,12 +4,14 @@ use color_eyre::eyre::Result;
 use cubegen_core::{InputMode, Timer, TimerConfig, TimerEvent};
 use ratatui::{
     DefaultTerminal,
-    crossterm::event::{self, Event, KeyCode},
+    crossterm::event::{self, Event, KeyCode, KeyEvent},
 };
 
-const IDLE: Duration = Duration::from_secs(1);
+use crate::ui;
 
-#[derive(PartialEq)]
+const IDLE_TIME: Duration = Duration::from_secs(1);
+const FRAME_TIME: Duration = Duration::from_millis(1000 / 30);
+
 pub enum Message {
     TimerPress(Instant),
     TimerRelease(Instant),
@@ -20,31 +22,31 @@ pub enum Message {
 pub struct App {
     timer: Timer,
     running: bool,
+    last_time: Option<Duration>,
 }
 
 impl App {
     pub fn new() -> App {
         App {
             timer: Timer::new(TimerConfig {
-                input: InputMode::Tap,
+                input_mode: InputMode::Tap,
                 inspection: None,
                 cooldown: Duration::ZERO,
             }),
             running: false,
+            last_time: None,
         }
     }
 
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> Result<()> {
         self.running = true;
 
-        while (self.running) {
-            terminal.draw(|frame| {
-                frame.render_widget("Hello", frame.area());
-            })?;
+        while self.running {
+            terminal.draw(|frame| ui::draw(frame, self, Instant::now()))?;
 
             let timeout = self
                 .next_deadline()
-                .map_or(IDLE, |d| d.saturating_duration_since(Instant::now()));
+                .map_or(IDLE_TIME, |d| d.saturating_duration_since(Instant::now()));
 
             let msg = if event::poll(timeout)? {
                 let event = event::read()?;
@@ -53,8 +55,8 @@ impl App {
                 Some(Message::Tick(Instant::now()))
             };
 
-            if msg == Some(Message::Quit) {
-                self.running = false;
+            if let Some(msg) = msg {
+                self.update(msg);
             }
         }
 
@@ -78,16 +80,44 @@ impl App {
 
     fn handle_event(&self, event: Event, at: Instant) -> Option<Message> {
         match event {
-            Event::Key(key) if key.is_press() && key.code == KeyCode::Char('q') => {
-                Some(Message::Quit)
+            Event::Key(key) if key.is_press() => self.handle_key_press(key, at),
+            Event::Key(key) if key.is_release() && key.code == KeyCode::Char(' ') => {
+                Some(Message::TimerRelease(at))
             }
             _ => None,
         }
     }
 
-    fn handle_timer_event(&self, event: TimerEvent) {}
+    fn handle_key_press(&self, key: KeyEvent, at: Instant) -> Option<Message> {
+        if self.timer.is_running() {
+            return Some(Message::TimerPress(at));
+        }
+
+        match key.code {
+            KeyCode::Char(' ') => Some(Message::TimerPress(at)),
+            KeyCode::Char('q') => Some(Message::Quit),
+            _ => None,
+        }
+    }
+
+    fn handle_timer_event(&mut self, event: TimerEvent) {
+        if let TimerEvent::Finished { time, .. } = event {
+            self.last_time = Some(time);
+        }
+    }
 
     fn next_deadline(&self) -> Option<Instant> {
-        None
+        if self.timer.is_running() {
+            Some(Instant::now() + FRAME_TIME)
+        } else {
+            self.timer.cooldown_end()
+        }
+    }
+
+    pub fn display_time(&self, now: Instant) -> Duration {
+        self.timer
+            .elapsed(now)
+            .or(self.last_time)
+            .unwrap_or_default()
     }
 }

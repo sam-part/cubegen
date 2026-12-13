@@ -17,7 +17,7 @@ pub enum InputMode {
 }
 
 pub struct TimerConfig {
-    pub input: InputMode,
+    pub input_mode: InputMode,
     pub inspection: Option<Duration>,
     pub cooldown: Duration,
 }
@@ -69,12 +69,12 @@ impl Timer {
 
         match self.state {
             // In hold mode, release decides whether this starts inspection or the solve
-            State::Idle => match (c.input, c.inspection) {
+            State::Idle => match (c.input_mode, c.inspection) {
                 (InputMode::Hold { .. }, _) => self.hold(at, None),
                 (InputMode::Tap, Some(_)) => self.inspect(at),
                 (InputMode::Tap, None) => self.start_solve(at, None),
             },
-            State::Inspecting { start } => match c.input {
+            State::Inspecting { start } => match c.input_mode {
                 InputMode::Hold { .. } => self.hold(at, Some(start)),
                 InputMode::Tap => self.start_solve(at, Some(start)),
             },
@@ -90,7 +90,7 @@ impl Timer {
 
         // With inspection enabled, a hold that didn't come from inspection is a hold to start it
         let for_inspection = inspection.is_none() && self.config.inspection.is_some();
-        let threshold = match self.config.input {
+        let threshold = match self.config.input_mode {
             InputMode::Hold {
                 inspection: hold, ..
             } if for_inspection => hold,
@@ -125,6 +125,20 @@ impl Timer {
     #[must_use]
     pub fn is_running(&self) -> bool {
         matches!(self.state, State::Running { .. })
+    }
+
+    pub fn elapsed(&self, now: Instant) -> Option<Duration> {
+        match self.state {
+            State::Running { start, .. } => Some(now.duration_since(start)),
+            _ => None,
+        }
+    }
+
+    pub fn cooldown_end(&self) -> Option<Instant> {
+        match self.state {
+            State::Stopped { at } => Some(at + self.config.cooldown),
+            _ => None,
+        }
     }
 
     fn hold(&mut self, at: Instant, inspection: Option<Instant>) -> Option<TimerEvent> {
