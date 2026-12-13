@@ -3,6 +3,7 @@ use color_eyre::eyre::Result;
 use app::App;
 
 mod app;
+mod ui;
 
 fn main() -> Result<()> {
     color_eyre::install()?;
