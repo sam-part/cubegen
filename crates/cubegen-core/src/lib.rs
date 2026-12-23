@@ -4,4 +4,4 @@ mod stats;
 mod timer;
 
 pub use stats::Penalty;
-pub use timer::{InputMode, Timer, TimerConfig, TimerEvent, TimerPhase};
+pub use timer::{HoldStatus, InputMode, Timer, TimerConfig, TimerEvent, TimerPhase};

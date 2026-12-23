@@ -39,7 +39,7 @@ impl Default for TimerConfig {
     fn default() -> Self {
         Self {
             input_mode: InputMode::Tap,
-            inspection: Some(Duration::from_secs(15)),
+            inspection: None,
             cooldown: Duration::ZERO,
         }
     }
@@ -86,6 +86,13 @@ pub enum TimerEvent {
     },
 }
 
+/// Whether the current hold has lasted long enough.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HoldStatus {
+    NotReady,
+    Ready,
+}
+
 pub struct Timer {
     config: TimerConfig,
     state: State,
@@ -122,29 +129,21 @@ impl Timer {
 
     pub fn release(&mut self, at: Instant) -> Option<TimerEvent> {
         let State::Holding {
-            start,
             inspection_start: inspection,
+            ..
         } = self.state
         else {
             return None;
         };
 
-        // With inspection enabled, a hold that didn't come from inspection is a hold to start it
-        let for_inspection = inspection.is_none() && self.config.inspection.is_some();
-        let threshold = match self.config.input_mode {
-            InputMode::Hold {
-                inspection: hold, ..
-            } if for_inspection => hold,
-            InputMode::Hold { solve: hold, .. } => hold,
-            InputMode::Tap => Duration::ZERO,
-        };
-
         // Released too early: go back to where the hold started with its original inspection start
-        if at - start < threshold {
+        if self.hold_status(at) == Some(HoldStatus::NotReady) {
             self.state = inspection.map_or(State::Idle, |start| State::Inspecting { start });
             return None;
         }
 
+        // With inspection enabled, a hold that didn't come from inspection is a hold to start it
+        let for_inspection = inspection.is_none() && self.config.inspection.is_some();
         if for_inspection {
             self.inspect(at)
         } else {
@@ -220,6 +219,38 @@ impl Timer {
             inspection_start: inspection,
         };
         None
+    }
+
+    #[must_use]
+    pub fn hold_ready_at(&self) -> Option<Instant> {
+        let State::Holding {
+            start,
+            inspection_start,
+        } = self.state
+        else {
+            return None;
+        };
+
+        let for_inspection = inspection_start.is_none() && self.config.inspection.is_some();
+        let threshold = match self.config.input_mode {
+            InputMode::Hold { inspection, .. } if for_inspection => inspection,
+            InputMode::Hold { solve, .. } => solve,
+            InputMode::Tap => Duration::ZERO,
+        };
+
+        Some(start + threshold)
+    }
+
+    /// `None` if nothing is being held
+    #[must_use]
+    pub fn hold_status(&self, at: Instant) -> Option<HoldStatus> {
+        self.hold_ready_at().map(|ready_at| {
+            if at >= ready_at {
+                HoldStatus::Ready
+            } else {
+                HoldStatus::NotReady
+            }
+        })
     }
 
     fn inspect(&mut self, at: Instant) -> Option<TimerEvent> {

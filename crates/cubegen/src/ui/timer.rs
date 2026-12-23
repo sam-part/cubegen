@@ -1,24 +1,19 @@
 use std::time::Duration;
 
-use cubegen_core::{Penalty, TimerPhase};
-use ratatui::{Frame, layout::Constraint};
+use cubegen_core::{HoldStatus, Penalty, TimerPhase};
+use ratatui::{
+    Frame,
+    layout::Constraint,
+    style::{Color, Style},
+};
 use serde::Deserialize;
 use tui_big_text::{BigText, PixelSize};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct TimerDisplayConfig {
     pub inspection_direction: InspectionDirection,
     pub decimals: Decimals,
-}
-
-impl Default for TimerDisplayConfig {
-    fn default() -> Self {
-        Self {
-            inspection_direction: InspectionDirection::default(),
-            decimals: Decimals::default(),
-        }
-    }
 }
 
 /// Whether the inspection timer counts up or down
@@ -51,12 +46,15 @@ impl Default for Decimals {
 pub fn draw(
     frame: &mut Frame,
     phase: TimerPhase,
+    hold: Option<HoldStatus>,
     last_time: Option<Duration>,
     config: &TimerDisplayConfig,
 ) {
+    let style = timer_style(&phase, hold);
     let text = timer_text(phase, last_time, config);
     let text = BigText::builder()
         .pixel_size(PixelSize::Full)
+        .style(style)
         .centered()
         .lines(vec![text.into()])
         .build();
@@ -95,4 +93,20 @@ fn timer_text(
 
 fn format_time(time: Duration, decimals: u8) -> String {
     format!("{:.*}", usize::from(decimals), time.as_secs_f64())
+}
+
+fn timer_style(phase: &TimerPhase, hold: Option<HoldStatus>) -> Style {
+    let color = match hold {
+        Some(HoldStatus::NotReady) => Color::Red,
+        Some(HoldStatus::Ready) => Color::Green,
+        None => match phase {
+            TimerPhase::Idle | TimerPhase::Running { .. } => Color::Reset,
+            TimerPhase::Inspection { penalty, .. } => match penalty {
+                None => Color::Yellow,
+                Some(Penalty::Plus2) => Color::LightRed,
+                Some(Penalty::Dnf) => Color::Red,
+            },
+        },
+    };
+    Style::default().fg(color)
 }

@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use color_eyre::eyre::Result;
-use cubegen_core::{Timer, TimerEvent, TimerPhase};
+use cubegen_core::{HoldStatus, Timer, TimerEvent, TimerPhase};
 use ratatui::{
     DefaultTerminal,
     crossterm::event::{self, Event, KeyCode, KeyEvent},
@@ -43,10 +43,11 @@ impl App {
         self.running = true;
 
         while self.running {
-            terminal.draw(|frame| ui::draw(frame, self, Instant::now()))?;
+            let now = Instant::now();
+            terminal.draw(|frame| ui::draw(frame, self, now))?;
 
             let timeout = self
-                .next_deadline()
+                .next_deadline(now)
                 .map_or(IDLE_TIME, |d| d.saturating_duration_since(Instant::now()));
 
             let msg = if event::poll(timeout)? {
@@ -107,16 +108,25 @@ impl App {
         }
     }
 
-    fn next_deadline(&self) -> Option<Instant> {
+    /// When the screen drawn at `drawn_at` next needs updating
+    fn next_deadline(&self, drawn_at: Instant) -> Option<Instant> {
         if self.timer.is_running() || self.timer.is_inspecting() {
             Some(Instant::now() + FRAME_TIME)
         } else {
-            self.timer.cooldown_end()
+            // Wake up when a hold becomes ready, so its colour changes on time
+            self.timer
+                .hold_ready_at()
+                .filter(|&ready_at| ready_at > drawn_at)
+                .or_else(|| self.timer.cooldown_end())
         }
     }
 
     pub fn timer_phase(&self, now: Instant) -> TimerPhase {
         self.timer.phase(now)
+    }
+
+    pub fn hold_status(&self, now: Instant) -> Option<HoldStatus> {
+        self.timer.hold_status(now)
     }
 
     pub fn last_time(&self) -> Option<Duration> {

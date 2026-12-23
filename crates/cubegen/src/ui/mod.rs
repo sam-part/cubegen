@@ -18,6 +18,7 @@ pub fn draw(frame: &mut Frame, app: &App, now: Instant) {
     timer::draw(
         frame,
         app.timer_phase(now),
+        app.hold_status(now),
         app.last_time(),
         &app.display().timer,
     );
