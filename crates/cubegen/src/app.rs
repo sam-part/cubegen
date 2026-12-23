@@ -10,7 +10,7 @@ use ratatui::{
 use crate::{
     config::Config,
     input::Input,
-    ui::{self, DisplayConfig},
+    ui::{self, DisplayConfig, Theme},
 };
 
 const IDLE_TIME: Duration = Duration::from_secs(1);
@@ -26,6 +26,7 @@ pub enum Message {
 pub struct App {
     timer: Timer,
     display: DisplayConfig,
+    theme: Theme,
     running: bool,
     last_time: Option<Duration>,
 }
@@ -35,6 +36,7 @@ impl App {
         App {
             timer: Timer::new(config.timer),
             display: config.display,
+            theme: config.theme,
             running: false,
             last_time: None,
         }
@@ -135,5 +137,9 @@ impl App {
 
     pub fn display(&self) -> &DisplayConfig {
         &self.display
+    }
+
+    pub fn theme(&self) -> &Theme {
+        &self.theme
     }
 }

@@ -1,13 +1,11 @@
 use std::time::Duration;
 
 use cubegen_core::{HoldStatus, Penalty, TimerPhase, truncate_result};
-use ratatui::{
-    Frame,
-    layout::Constraint,
-    style::{Color, Style},
-};
+use ratatui::{Frame, layout::Constraint, style::Style};
 use serde::Deserialize;
 use tui_big_text::{BigText, PixelSize};
+
+use super::theme::TimerTheme;
 
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
@@ -47,8 +45,9 @@ pub fn draw(
     hold: Option<HoldStatus>,
     last_time: Option<Duration>,
     config: &TimerDisplayConfig,
+    theme: &TimerTheme,
 ) {
-    let style = timer_style(&phase, hold);
+    let style = timer_style(&phase, hold, theme);
     let text = timer_text(phase, last_time, config);
     let text = BigText::builder()
         .pixel_size(PixelSize::Full)
@@ -115,16 +114,17 @@ fn format_time(time: Duration, decimals: u8) -> String {
     text
 }
 
-fn timer_style(phase: &TimerPhase, hold: Option<HoldStatus>) -> Style {
+fn timer_style(phase: &TimerPhase, hold: Option<HoldStatus>, theme: &TimerTheme) -> Style {
     let color = match hold {
-        Some(HoldStatus::NotReady) => Color::Red,
-        Some(HoldStatus::Ready) => Color::Green,
+        Some(HoldStatus::NotReady) => theme.not_ready,
+        Some(HoldStatus::Ready) => theme.ready,
         None => match phase {
-            TimerPhase::Idle | TimerPhase::Running { .. } => Color::Reset,
+            TimerPhase::Idle => theme.idle,
+            TimerPhase::Running { .. } => theme.running,
             TimerPhase::Inspection { penalty, .. } => match penalty {
-                None => Color::Yellow,
-                Some(Penalty::Plus2) => Color::LightRed,
-                Some(Penalty::Dnf) => Color::Red,
+                None => theme.inspection,
+                Some(Penalty::Plus2) => theme.plus2,
+                Some(Penalty::Dnf) => theme.dnf,
             },
         },
     };

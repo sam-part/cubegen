@@ -1,3 +1,4 @@
+mod theme;
 mod timer;
 
 use std::time::Instant;
@@ -6,6 +7,7 @@ use ratatui::Frame;
 use serde::Deserialize;
 
 use crate::app::App;
+pub use theme::Theme;
 use timer::TimerDisplayConfig;
 
 #[derive(Default, Deserialize)]
@@ -21,5 +23,6 @@ pub fn draw(frame: &mut Frame, app: &App, now: Instant) {
         app.hold_status(now),
         app.last_time(),
         &app.display().timer,
+        &app.theme().timer,
     );
 }

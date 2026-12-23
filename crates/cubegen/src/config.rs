@@ -9,13 +9,14 @@ use cubegen_core::TimerConfig;
 use directories::ProjectDirs;
 use serde::Deserialize;
 
-use crate::ui::DisplayConfig;
+use crate::ui::{DisplayConfig, Theme};
 
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub timer: TimerConfig,
     pub display: DisplayConfig,
+    pub theme: Theme,
 }
 
 impl Config {
