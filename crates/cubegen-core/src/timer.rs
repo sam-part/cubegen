@@ -2,7 +2,7 @@ use crate::Penalty;
 
 use std::time::{Duration, Instant};
 
-/// Extra inspection time after the limit that results in a +2 instead of a DNF.
+/// Gives +2 instead of DNF
 const INSPECTION_GRACE: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,7 +26,7 @@ impl Default for TimerConfig {
     fn default() -> Self {
         Self {
             input_mode: InputMode::Tap,
-            inspection: None,
+            inspection: Some(Duration::from_secs(15)),
             cooldown: Duration::ZERO,
         }
     }
@@ -40,7 +40,7 @@ enum State {
     },
     Holding {
         start: Instant,
-        inspection: Option<Instant>,
+        inspection_start: Option<Instant>,
     },
     Running {
         start: Instant,
@@ -48,6 +48,18 @@ enum State {
     },
     Stopped {
         at: Instant,
+    },
+}
+
+pub enum TimerPhase {
+    Idle,
+    Inspection {
+        elapsed: Duration,
+        limit: Duration,
+        penalty: Option<Penalty>,
+    },
+    Running {
+        elapsed: Duration,
     },
 }
 
@@ -94,7 +106,11 @@ impl Timer {
     }
 
     pub fn release(&mut self, at: Instant) -> Option<TimerEvent> {
-        let State::Holding { start, inspection } = self.state else {
+        let State::Holding {
+            start,
+            inspection_start: inspection,
+        } = self.state
+        else {
             return None;
         };
 
@@ -137,10 +153,42 @@ impl Timer {
         matches!(self.state, State::Running { .. })
     }
 
-    pub fn elapsed(&self, now: Instant) -> Option<Duration> {
+    #[must_use]
+    pub fn is_inspecting(&self) -> bool {
+        matches!(
+            self.state,
+            State::Inspecting { .. }
+                | State::Holding {
+                    inspection_start: Some(_),
+                    ..
+                }
+        )
+    }
+
+    pub fn phase(&self, now: Instant) -> TimerPhase {
         match self.state {
-            State::Running { start, .. } => Some(now.duration_since(start)),
-            _ => None,
+            State::Idle
+            | State::Stopped { .. }
+            | State::Holding {
+                inspection_start: None,
+                ..
+            } => TimerPhase::Idle,
+
+            State::Inspecting { start }
+            | State::Holding {
+                inspection_start: Some(start),
+                ..
+            } => TimerPhase::Inspection {
+                elapsed: now.duration_since(start),
+                limit: self
+                    .config
+                    .inspection
+                    .expect("inspecting requires config.inspection to be set"),
+                penalty: self.inspection_penalty(start, now),
+            },
+            State::Running { start, .. } => TimerPhase::Running {
+                elapsed: now.duration_since(start),
+            },
         }
     }
 
@@ -154,7 +202,7 @@ impl Timer {
     fn hold(&mut self, at: Instant, inspection: Option<Instant>) -> Option<TimerEvent> {
         self.state = State::Holding {
             start: at,
-            inspection,
+            inspection_start: inspection,
         };
         None
     }
@@ -185,7 +233,6 @@ impl Timer {
         Some(TimerEvent::Finished { time, penalty })
     }
 
-    /// Returns the penalty for an inspection that started at `start` and ended at `at`.
     fn inspection_penalty(&self, start: Instant, at: Instant) -> Option<Penalty> {
         let limit = self.config.inspection?;
         let elapsed = at - start;

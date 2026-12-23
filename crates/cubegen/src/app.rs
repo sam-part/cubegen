@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use color_eyre::eyre::Result;
-use cubegen_core::{Timer, TimerEvent};
+use cubegen_core::{Timer, TimerEvent, TimerPhase};
 use ratatui::{
     DefaultTerminal,
     crossterm::event::{self, Event, KeyCode, KeyEvent},
@@ -108,18 +108,19 @@ impl App {
     }
 
     fn next_deadline(&self) -> Option<Instant> {
-        if self.timer.is_running() {
+        if self.timer.is_running() || self.timer.is_inspecting() {
             Some(Instant::now() + FRAME_TIME)
         } else {
             self.timer.cooldown_end()
         }
     }
 
-    pub fn display_time(&self, now: Instant) -> Duration {
-        self.timer
-            .elapsed(now)
-            .or(self.last_time)
-            .unwrap_or_default()
+    pub fn timer_phase(&self, now: Instant) -> TimerPhase {
+        self.timer.phase(now)
+    }
+
+    pub fn last_time(&self) -> Option<Duration> {
+        self.last_time
     }
 
     pub fn display(&self) -> &DisplayConfig {
