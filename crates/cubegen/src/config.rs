@@ -1,4 +1,8 @@
-use std::{fs, io::ErrorKind, path::Path};
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
 use color_eyre::eyre::{Result, WrapErr};
 use cubegen_core::TimerConfig;
@@ -15,11 +19,15 @@ pub struct Config {
 }
 
 impl Config {
+    pub fn path() -> Option<PathBuf> {
+        ProjectDirs::from("", "", "cubegen").map(|dirs| dirs.config_dir().join("config.toml"))
+    }
+
     /// Reads `config.toml` from the platform's config directory.
     /// Anything not set (including a missing file) falls back to the default.
     pub fn load() -> Result<Self> {
-        match ProjectDirs::from("", "", "cubegen") {
-            Some(dirs) => Self::load_from(&dirs.config_dir().join("config.toml")),
+        match Self::path() {
+            Some(path) => Self::load_from(&path),
             None => Ok(Self::default()),
         }
     }

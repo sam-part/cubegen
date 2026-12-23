@@ -20,11 +20,8 @@ pub enum InputMode {
     },
 }
 
-impl InputMode {
-    pub const DEFAULT_HOLD: Self = Self::Hold {
-        solve: default_solve_hold(),
-        inspection: Duration::ZERO,
-    };
+const fn default_solve_hold() -> Duration {
+    Duration::from_millis(300)
 }
 
 #[derive(Deserialize)]
@@ -41,15 +38,11 @@ pub struct TimerConfig {
 impl Default for TimerConfig {
     fn default() -> Self {
         Self {
-            input_mode: InputMode::DEFAULT_HOLD,
+            input_mode: InputMode::Tap,
             inspection: Some(Duration::from_secs(15)),
             cooldown: Duration::ZERO,
         }
     }
-}
-
-const fn default_solve_hold() -> Duration {
-    Duration::from_millis(300)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
