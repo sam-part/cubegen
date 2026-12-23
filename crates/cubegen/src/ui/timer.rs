@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use cubegen_core::{HoldStatus, Penalty, TimerPhase};
+use cubegen_core::{HoldStatus, Penalty, TimerPhase, truncate_result};
 use ratatui::{
     Frame,
     layout::Constraint,
@@ -30,7 +30,6 @@ pub enum InspectionDirection {
 pub struct Decimals {
     pub inspection: u8,
     pub running: u8,
-    pub finished: u8,
 }
 
 impl Default for Decimals {
@@ -38,7 +37,6 @@ impl Default for Decimals {
         Self {
             inspection: 0,
             running: 1,
-            finished: 2,
         }
     }
 }
@@ -71,7 +69,7 @@ fn timer_text(
     let decimals = &config.decimals;
 
     match phase {
-        TimerPhase::Idle => format_time(last_time.unwrap_or_default(), decimals.finished),
+        TimerPhase::Idle => format_result(last_time.unwrap_or_default()),
         TimerPhase::Inspection {
             elapsed,
             limit,
@@ -91,8 +89,30 @@ fn timer_text(
     }
 }
 
+fn format_result(time: Duration) -> String {
+    let time = truncate_result(time);
+    let decimals = if time.as_secs() < 600 { 2 } else { 0 };
+    format_time(time, decimals)
+}
+
 fn format_time(time: Duration, decimals: u8) -> String {
-    format!("{:.*}", usize::from(decimals), time.as_secs_f64())
+    let total = time.as_secs();
+    let (hours, minutes, seconds) = (total / 3600, total / 60 % 60, total % 60);
+    let mut text = if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else if minutes > 0 {
+        format!("{minutes}:{seconds:02}")
+    } else {
+        seconds.to_string()
+    };
+
+    // integer division truncates
+    let decimals = decimals.min(9);
+    if decimals > 0 {
+        let fraction = time.subsec_nanos() / 10u32.pow(9 - u32::from(decimals));
+        text += &format!(".{fraction:0width$}", width = usize::from(decimals));
+    }
+    text
 }
 
 fn timer_style(phase: &TimerPhase, hold: Option<HoldStatus>) -> Style {
