@@ -10,6 +10,6 @@ mod ui;
 fn main() -> Result<()> {
     color_eyre::install()?;
 
-    let mut app = App::new(Config::default());
+    let mut app = App::new(Config::load()?);
     ratatui::run(|terminal| app.run(terminal))
 }

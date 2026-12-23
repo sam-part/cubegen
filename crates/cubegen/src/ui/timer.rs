@@ -2,8 +2,11 @@ use std::time::Duration;
 
 use cubegen_core::{Penalty, TimerPhase};
 use ratatui::{Frame, layout::Constraint};
+use serde::Deserialize;
 use tui_big_text::{BigText, PixelSize};
 
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct TimerDisplayConfig {
     pub inspection_direction: InspectionDirection,
     pub decimals: Decimals,
@@ -19,13 +22,16 @@ impl Default for TimerDisplayConfig {
 }
 
 /// Whether the inspection timer counts up or down
-#[derive(Default)]
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum InspectionDirection {
     Up,
     #[default]
     Down,
 }
 
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Decimals {
     pub inspection: u8,
     pub running: u8,

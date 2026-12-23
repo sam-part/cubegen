@@ -3,11 +3,13 @@ mod timer;
 use std::time::Instant;
 
 use ratatui::Frame;
+use serde::Deserialize;
 
 use crate::app::App;
 use timer::TimerDisplayConfig;
 
-#[derive(Default)]
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct DisplayConfig {
     pub timer: TimerDisplayConfig,
 }

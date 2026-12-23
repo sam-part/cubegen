@@ -1,35 +1,55 @@
 use crate::Penalty;
 
+use serde::Deserialize;
 use std::time::{Duration, Instant};
 
 /// Gives +2 instead of DNF
 const INSPECTION_GRACE: Duration = Duration::from_secs(2);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum InputMode {
-    /// Press to start, for terminals without key release events.
+    /// Press to start
     Tap,
-    /// Hold for the given duration, then release to start the solve or inspection.
+    /// Hold for the given duration, then release to start
     Hold {
+        #[serde(default = "default_solve_hold", with = "humantime_serde")]
         solve: Duration,
+        #[serde(default, with = "humantime_serde")]
         inspection: Duration,
     },
 }
 
+impl InputMode {
+    pub const DEFAULT_HOLD: Self = Self::Hold {
+        solve: default_solve_hold(),
+        inspection: Duration::ZERO,
+    };
+}
+
+#[derive(Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct TimerConfig {
     pub input_mode: InputMode,
+    /// `None` disables inspection, written as `"0s"` in the config file.
+    #[serde(with = "humantime_serde")]
     pub inspection: Option<Duration>,
+    #[serde(with = "humantime_serde")]
     pub cooldown: Duration,
 }
 
 impl Default for TimerConfig {
     fn default() -> Self {
         Self {
-            input_mode: InputMode::Tap,
+            input_mode: InputMode::DEFAULT_HOLD,
             inspection: Some(Duration::from_secs(15)),
             cooldown: Duration::ZERO,
         }
     }
+}
+
+const fn default_solve_hold() -> Duration {
+    Duration::from_millis(300)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +99,9 @@ pub struct Timer {
 }
 
 impl Timer {
-    pub fn new(config: TimerConfig) -> Self {
+    pub fn new(mut config: TimerConfig) -> Self {
+        config.inspection = config.inspection.filter(|limit| !limit.is_zero());
+
         Self {
             config,
             state: State::Idle,
