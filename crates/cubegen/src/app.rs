@@ -1,13 +1,16 @@
 use std::time::{Duration, Instant};
 
 use color_eyre::eyre::Result;
-use cubegen_core::{InputMode, Timer, TimerConfig, TimerEvent};
+use cubegen_core::{Timer, TimerEvent};
 use ratatui::{
     DefaultTerminal,
     crossterm::event::{self, Event, KeyCode, KeyEvent},
 };
 
-use crate::ui;
+use crate::{
+    config::Config,
+    ui::{self, DisplayConfig},
+};
 
 const IDLE_TIME: Duration = Duration::from_secs(1);
 const FRAME_TIME: Duration = Duration::from_millis(1000 / 30);
@@ -21,18 +24,16 @@ pub enum Message {
 
 pub struct App {
     timer: Timer,
+    display: DisplayConfig,
     running: bool,
     last_time: Option<Duration>,
 }
 
 impl App {
-    pub fn new() -> App {
+    pub fn new(config: Config) -> App {
         App {
-            timer: Timer::new(TimerConfig {
-                input_mode: InputMode::Tap,
-                inspection: None,
-                cooldown: Duration::ZERO,
-            }),
+            timer: Timer::new(config.timer),
+            display: config.display,
             running: false,
             last_time: None,
         }
@@ -119,5 +120,9 @@ impl App {
             .elapsed(now)
             .or(self.last_time)
             .unwrap_or_default()
+    }
+
+    pub fn display(&self) -> &DisplayConfig {
+        &self.display
     }
 }

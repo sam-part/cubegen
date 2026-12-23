@@ -22,6 +22,16 @@ pub struct TimerConfig {
     pub cooldown: Duration,
 }
 
+impl Default for TimerConfig {
+    fn default() -> Self {
+        Self {
+            input_mode: InputMode::Tap,
+            inspection: None,
+            cooldown: Duration::ZERO,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     Idle,
