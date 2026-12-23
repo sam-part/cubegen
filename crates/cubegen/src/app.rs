@@ -4,11 +4,12 @@ use color_eyre::eyre::Result;
 use cubegen_core::{HoldStatus, Timer, TimerEvent, TimerPhase};
 use ratatui::{
     DefaultTerminal,
-    crossterm::event::{self, Event, KeyCode, KeyEvent},
+    crossterm::event::{Event, KeyCode, KeyEvent},
 };
 
 use crate::{
     config::Config,
+    input::Input,
     ui::{self, DisplayConfig},
 };
 
@@ -41,6 +42,7 @@ impl App {
 
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> Result<()> {
         self.running = true;
+        let mut input = Input::default();
 
         while self.running {
             let now = Instant::now();
@@ -50,11 +52,9 @@ impl App {
                 .next_deadline(now)
                 .map_or(IDLE_TIME, |d| d.saturating_duration_since(Instant::now()));
 
-            let msg = if event::poll(timeout)? {
-                let event = event::read()?;
-                self.handle_event(event, Instant::now())
-            } else {
-                Some(Message::Tick(Instant::now()))
+            let msg = match input.next(timeout)? {
+                Some(event) => self.handle_event(event, Instant::now()),
+                None => Some(Message::Tick(Instant::now())),
             };
 
             if let Some(msg) = msg {

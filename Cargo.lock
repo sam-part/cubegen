@@ -311,6 +311,7 @@ dependencies = [
  "serde",
  "toml",
  "tui-big-text",
+ "windows-sys",
 ]
 
 [[package]]

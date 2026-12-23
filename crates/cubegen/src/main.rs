@@ -5,6 +5,8 @@ use config::Config;
 
 mod app;
 mod config;
+mod input;
+mod terminal;
 mod ui;
 
 fn main() -> Result<()> {
@@ -16,6 +18,6 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    let mut app = App::new(Config::load()?);
-    ratatui::run(|terminal| app.run(terminal))
+    let app = App::new(Config::load()?);
+    terminal::run(app)
 }
